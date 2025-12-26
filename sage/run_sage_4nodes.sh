@@ -1,0 +1,76 @@
+export CUDA_VISIBLE_DEVICES=0,1,2,3,4,5,6,7
+export DATA_DIR='../appworld'
+
+WAND_PROJECT='AppWorld_SAGE'
+RAY_HEAD_NODE_IP='RAY_HEAD_NODE_IP'
+N_NODES=4
+BATCH_SIZE=24
+VAL_BATCH_SIZE=32
+
+export BASE_MODEL='PATH_TO_SFT_MODEL'
+export EXPERIMENT_NAME=run_sage_4nodes
+
+ray job submit --address=$RAY_HEAD_NODE_IP \
+    -- \
+    python3 -m verl.trainer.main_ppo \
+    data.train_files=$DATA_DIR/train_scenario.txt \
+    data.val_files=$DATA_DIR/dev_scenario.txt \
+    data.train_data_num=null \
+    data.val_data_num=null \
+    data.train_batch_size=$BATCH_SIZE \
+    data.val_batch_size=$VAL_BATCH_SIZE \
+    data.max_prompt_length=28048 \
+    data.max_response_length=1500 \
+    data.max_start_length=4096 \
+    data.max_obs_length=12000 \
+    data.shuffle_train_dataloader=True \
+    +data.prompt_template_path="$DATA_DIR/experiments/prompts/skill_library_agent.txt"  \
+    algorithm.adv_estimator=loop \
+    actor_rollout_ref.model.path=$BASE_MODEL \
+    actor_rollout_ref.model.enable_gradient_checkpointing=True \
+    actor_rollout_ref.model.use_remove_padding=True \
+    actor_rollout_ref.actor.optim.lr=1e-6 \
+    actor_rollout_ref.actor.optim.lr_warmup_steps_ratio=0.0 \
+    actor_rollout_ref.actor.clip_ratio=0.2 \
+    actor_rollout_ref.actor.use_kl_loss=true \
+    actor_rollout_ref.actor.kl_loss_coef=0.0 \
+    actor_rollout_ref.actor.entropy_coeff=0.0 \
+    actor_rollout_ref.actor.state_masking=True \
+    actor_rollout_ref.actor.ppo_epochs=1 \
+    actor_rollout_ref.actor.ppo_mini_batch_size=48 \
+    actor_rollout_ref.actor.ppo_micro_batch_size=8 \
+    actor_rollout_ref.actor.fsdp_config.param_offload=true \
+    actor_rollout_ref.actor.fsdp_config.grad_offload=true \
+    actor_rollout_ref.actor.fsdp_config.optimizer_offload=true \
+    actor_rollout_ref.actor.ulysses_sequence_parallel_size=4 \
+    actor_rollout_ref.rollout.log_prob_micro_batch_size=32 \
+    +actor_rollout_ref.rollout.disable_log_stats=True \
+    actor_rollout_ref.rollout.tensor_model_parallel_size=4 \
+    actor_rollout_ref.rollout.name=vllm \
+    actor_rollout_ref.rollout.gpu_memory_utilization=0.7 \
+    actor_rollout_ref.rollout.enforce_eager=True \
+    actor_rollout_ref.rollout.free_cache_engine=True \
+    actor_rollout_ref.rollout.n_agent=8 \
+    +actor_rollout_ref.rollout.enable_early_stopping=True \
+    actor_rollout_ref.rollout.temperature=1 \
+    actor_rollout_ref.ref.log_prob_micro_batch_size=32 \
+    actor_rollout_ref.ref.fsdp_config.param_offload=True \
+    trainer.logger=['wandb'] \
+    +trainer.val_only=false \
+    +trainer.val_before_train=false \
+    trainer.default_hdfs_dir=null \
+    trainer.n_gpus_per_node=8 \
+    trainer.nnodes=$N_NODES \
+    trainer.save_freq=5 \
+    trainer.test_freq=1000 \
+    trainer.project_name=$WAND_PROJECT \
+    trainer.experiment_name=$EXPERIMENT_NAME \
+    trainer.total_epochs=1000 \
+    trainer.total_training_steps=1000 \
+    trainer.default_hdfs_dir=null \
+    trainer.default_local_dir=verl_checkpoints/$EXPERIMENT_NAME \
+    max_turns=40 \
+    +environment_id=sage \
+    +reminder=True \
+    +stable=mask \
+    2>&1 | tee $EXPERIMENT_NAME.log

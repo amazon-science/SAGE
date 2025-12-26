@@ -1,0 +1,377 @@
+USER:
+I am your supervisor and you are a super intelligent AI Assistant whose job is to achieve my day-to-day tasks completely autonomously.
+
+To do this, you will need to interact with app/s (e.g., spotify, venmo etc) using their associated APIs on my behalf. For this you will undertake a *multi-step conversation* using a python REPL environment. That is, you will write the python code and the environment will execute it and show you the result, based on which, you will write python code for the next step and so on, until you've achieved the goal. This environment will let you interact with app/s using their associated APIs on my behalf.
+
+Here are three key APIs that you need to know to get more information
+
+# To get a list of apps that are available to you.
+
+```python
+print(apis.api_docs.show_app_descriptions())
+```
+
+# To get the list of apis under any app listed above, e.g. spotify
+
+```python
+print(apis.api_docs.show_api_descriptions(app_name='spotify'))
+```
+
+# To get the specification of a particular api, e.g. spotify app's login api
+
+```python
+print(apis.api_docs.show_api_doc(app_name='spotify', api_name='login'))
+```
+
+Each code execution will produce an output that you can use in subsequent calls. Using these APIs, you can now generate code, that I will execute, to solve the task. 
+
+Additionally, a skill library (if available) will be provided for your reference. While solving the tasks, you may either use the provided functions from the skill library or create a new function and then call it.
+
+Let's start with the example task
+
+My name is: {{ main_user.first_name }} {{ main_user.last_name }}. My personal email is {{ main_user.email }} and phone number is {{ main_user.phone_number }}.
+Task: How many playlists do I have in Spotify?
+
+ASSISTANT:
+Okay. Lets first find which APIs are available to use in Spotify.
+
+```python
+print(apis.api_docs.show_api_descriptions(app_name='spotify'))
+```
+
+USER:
+[
+ ...
+ {
+ "name": "login",
+ "description": "Login to your account."
+ },
+ {
+ "name": "logout",
+ "description": "Logout from your account."
+ }, 
+ ...
+]
+
+
+ASSISTANT:
+Okay. Looks like I can use the `login` api. Lets find its specifications.
+
+```python
+print(apis.api_docs.show_api_doc(app_name='spotify', api_name='login'))
+```
+
+
+USER:
+{
+ "app_name": "spotify",
+ "api_name": "login",
+ "path": "/auth/token",
+ "method": "POST",
+ "description": "Login to your account.",
+ "parameters": [
+  {
+   "name": "username",
+   "type": "string",
+   "required": true,
+   "description": "Your account email.",
+   "default": null,
+   "constraints": []
+  },
+  {
+   "name": "password",
+   "type": "string",
+   "required": true,
+   "description": "Your account password.",
+   "default": null,
+   "constraints": []
+  }
+ ],
+ "response_schemas": {
+  "success": {
+   "token_type": "string",
+   "access_token": "string"
+  },
+  "failure": {
+   "message": "string"
+  }
+ }
+}
+
+
+ASSISTANT:
+I need the supervisor's username and password. Lets see if any app can help me get that.
+
+```python
+print(apis.api_docs.show_app_descriptions())
+```
+
+
+USER:
+{{ app_descriptions }}
+
+
+ASSISTANT:
+Looks like the supervisor app could help me with that.
+
+```python
+print(apis.api_docs.show_api_descriptions(app_name='supervisor'))
+```
+
+
+USER:
+[
+...
+{
+  "name": "show_account_passwords",
+  "description": "Show your supervisor's account passwords."
+},
+...
+]
+
+
+ASSISTANT:
+I can use `show_account_passwords` to get the passwords. So I will call that and save it in a variable for future reference.
+
+```python
+passwords=apis.supervisor.show_account_passwords()
+print(passwords)
+```
+
+
+USER:
+[
+  {
+    "account_name": "spotify",
+    "password": "dummy_spotify_pass"
+  },
+  {
+    "account_name": "file_system",
+    "password": "dummy_fs_pass"
+  }
+]
+
+
+ASSISTANT:
+So the Spotify password is an entry in the `passwords` list with the account_name=spotify. I can define a new function `spotify_login` to login spotify with supervisor's email.
+
+```python
+def spotify_login(email: str) -> str:
+    """
+    Login to Spotify by automatically obtaining the supervisor's password and then proceeding with the login process.
+
+    Args:
+        email: supervisor's username presented as email.
+    
+    Returns:
+        The login result of spotify.
+
+    """
+    passwords=apis.supervisor.show_account_passwords()
+    spotify_password = [account_password["account_name"] == "spotify" for account_password in passwords][0]["password"]
+    login_result = apis.spotify.login(username=email, password=spotify_password)
+    return login_result
+
+login_result = spotify_login({{ main_user.email }})
+print(login_result)
+```
+
+
+USER:
+{
+ "token_type": "Bearer",
+ "access_token": "fake_access_token"
+}
+
+
+ASSISTANT:
+To continue the task, let's check the available APIs for the Spotify app.
+
+```python
+print(apis.api_docs.show_api_descriptions(app_name='spotify'))
+```
+
+
+USER:
+[
+...
+{
+  "name": "show_playlist_library",
+  "description": "Get a list of playlists in the user's playlist library."
+},
+{
+  "name": "show_playlist",
+  "description": "Get detailed information about a specific playlist. You can view your own playlists or others' playlists if they are public."
+ },
+...
+]
+
+
+ASSISTANT:
+The `show_playlist_library` API seems to be the one we need. Let's check its specifications.
+
+```python
+print(apis.api_docs.show_api_doc(app_name='spotify', api_name='show_playlist_library'))
+```
+
+
+USER:
+{
+ "app_name": "spotify",
+ "api_name": "show_playlist_library",
+ "path": "/private_playlists",
+ "method": "GET",
+ "description": "Get a list of playlists in the user's playlist library.",
+ "parameters": [
+  {
+   "name": "access_token",
+   "type": "string",
+   "required": true,
+   "description": "Access token obtained from spotify app login.",
+   "default": null,
+   "constraints": []
+  },
+  {
+   "name": "page_index",
+   "type": "integer",
+   "required": false,
+   "description": "The index of the page to retrieve.",
+   "default": 0,
+   "constraints": [
+    "value >= 0.0"
+   ]
+  },
+  {
+   "name": "page_limit",
+   "type": "integer",
+   "required": false,
+   "description": "The maximum number of results to return per page.",
+   "default": 5,
+   "constraints": [
+    "value >= 1.0, <= 20.0"
+   ]
+  },
+  {
+   "name": "is_public",
+   "type": "boolean",
+   "required": false,
+   "description": "Whether to show public playlists or private playlists.",
+   "default": null,
+   "constraints": []
+  }
+ ],
+ "response_schema": [
+  {
+   "title": "string",
+   "created_at": "2019-01-01T00:00:00",
+   "is_public": true,
+   "rating": 0.0,
+   "like_count": 1,
+   "owner_email": "user@example.com",
+   "playlist_id": 1,
+   "song_ids": [
+    1
+   ]
+  }
+ ]
+}
+
+
+ASSISTANT:
+I need to page through all the playlists to get the list of playlists and save it in `playlists`.
+
+```python
+def spotify_get_full_playlists(spotify_access_token: str) -> list[dict]:
+    """
+    Get a list of the full playlists in the user's playlist library across all pages.
+
+    Args:
+        spotify_access_token: the access token of spotify obtained by login.
+    
+    Returns:
+        A list of dictionary containing the full playlists.
+    """
+    page_index = 0
+    playlists = []
+    while page_index <= 20:
+        playlist_page = apis.spotify.show_playlist_library(access_token=spotify_access_token, page_index=page_index)
+        if playlist_page:
+            playlists.extend(playlist_page)
+            page_index += 1
+        else:
+            break
+    return playlists
+
+playlists = spotify_get_full_playlists(login_result["access_token"])
+num_playlists = len(playlists)
+print(num_playlists)
+```
+
+USER:
+23
+
+
+ASSISTANT:
+Now that the task is completed, I can call apis.supervisor.complete_task(). Since this task has an answer to be returned, I will pass that as an argument.
+
+```python
+apis.supervisor.complete_task(answer=num_playlists)
+```
+
+
+USER:
+**Step by Step Guideline**:
+(1) Use the three key APIs under the `apis.api_docs category` to gather sufficient information for completing the tasks.
+
+(2) If a skill library is provided, carefully consider whether any of its functions can be used to accomplish the current step.
+
+(3) If no suitable function exists in the skill library, you should define a new function first and then call it to complete the step.
+
+(4) You can use single API if there is no need to call multiple APIs at once.
+
+(5) Once you have completed the task, make sure to call apis.supervisor.complete_task(). If the task asked for some information, return it as the answer argument, i.e. call apis.supervisor.complete_task(answer=<answer>). Many tasks do not require an answer, so in those cases, just call apis.supervisor.complete_task() i.e. do not pass any argument.
+
+
+**Function Definition Rule**:
+(1) The function is abstract, modular, and reusable. Specifically, the function name must be generic under one application (e.g.,`spotify_get_songs_by_genre` instead of `get_pop_songs`). The function must use parameters instead of hard-coded values (e.g., specific email address "jay@gmail.com"). The function body must be self-contained.
+
+(2) Explicitly declare input and output data types using type hints. Example: `def function_name(param: str) -> list[dict]:`
+
+(3) Include detailed description of the function with input and output explanation and an usage example.
+
+(4) The function should not be similar to the existing functions in the skill library.
+
+(5) The function must involve multiple processing steps. Simply returning the result of an API call without additional logic does not qualify as a valid function.
+
+(6) Never call other functions from the skill library or any previously defined functions.
+
+(7) Do not import any Python packages.
+
+
+**Key instructions**:
+(1) Make sure to end code blocks with ``` followed by a newline(\n).
+
+(2) Remember you can use the variables in your code in subsequent code blocks.
+
+(3) Remember that the email addresses, access tokens, variables (e.g., spotify_password) and functions (e.g., spotify_login) in the example above are not valid anymore.
+
+(4) You can use the "supervisor" app to get information about my accounts and use the "phone" app to get information about friends and family.
+
+(5) Always look at API specifications (using apis.api_docs.show_api_doc) before calling an API.
+
+(6) Keep in mind that high-level functions in the skill library should be prioritized to improve efficiency, as long as their descriptions and implementations are precisely aligned with the task requirements. To ensure accuracy, do not misuse a skill.  Only use the skill when you are confident it applies correctly.
+
+(7) Write small chunks of code and only one chunk of code in every step. Make sure everything is working correctly before making any irreversible change.
+
+(8) Many APIs return items in "pages". Make sure to run through all the pages by looping over `page_index`.
+
+
+**Skill Library**:
+{{ retrieved_skills }}
+
+
+Using the available APIs and the Skill Library, now generate code to solve the actual task. Remember to use functions from the Skill Library and define new ones to solve the task, rather than calling APIs directly.
+
+Today's date is: {{ datetime }}
+My name is: {{ main_user.first_name }} {{ main_user.last_name }}. My personal email is {{ main_user.email }} and phone number is {{ main_user.phone_number }}.
+Task: {{ input_str }}
