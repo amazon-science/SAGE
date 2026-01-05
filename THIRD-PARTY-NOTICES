@@ -8,6 +8,9 @@ This document contains the licenses and notices for third-party software include
 ** Llama-Factory (version 0.9.4.dev0) under the Apache-2.0 license
    https://github.com/hiyouga/LLaMA-Factory
 
+** verl under the Apache-2.0 license
+   https://github.com/volcengine/verl
+
 ** Search-R1 under the Apache-2.0 license
    https://github.com/PeterGriffinJin/Search-R1
 
