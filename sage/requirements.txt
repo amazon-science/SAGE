@@ -133,7 +133,7 @@ pybind11==2.13.6
 pycountry==24.6.1
 pydantic==2.11.4
 pydantic-core==2.33.2
-pygments==2.19.1
+pygments==2.20.0
 pynvml==11.5.0
 python-dateutil==2.9.0.post0
 python-dotenv==1.1.0
